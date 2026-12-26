@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Prizma Block Breaker</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      color: #f4f6f8;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #wrap {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    #hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      font-variant-numeric: tabular-nums;
+      background: #07090d;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      z-index: 2;
+      flex-shrink: 0;
+    }
+    .hud-group { display: flex; gap: 12px; align-items: center; font-size: 13px; }
+    #wave { font-weight: 700; letter-spacing: 0.06em; font-size: 14px; }
+    canvas { flex: 1; width: 100%; min-height: 0; display: block; }
+    #bottom-bar {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 14px 14px;
+      background: #050608;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+    button {
+      background: #141820;
+      color: #f4f6f8;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 9px 15px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.35; cursor: default; }
+    .primary-btn {
+      background: #f8fafc;
+      color: #050608;
+      border-color: #f8fafc;
+      padding: 12px 26px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    #settings-btn { position: absolute; right: 14px; padding: 8px 11px; }
+    #menu {
+      position: fixed;
+      right: 14px;
+      bottom: 66px;
+      background: #11151d;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 20;
+      min-width: 175px;
+    }
+    #menu.open { display: flex; }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 25%, rgba(16, 28, 46, 0.55), rgba(0, 0, 0, 0.84));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 15;
+    }
+    .overlay.hidden { display: none; }
+    .card {
+      width: 100%;
+      max-width: 370px;
+      background: rgba(11, 15, 23, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 18px;
+      padding: 20px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #7dd3fc;
+      opacity: 0.9;
+    }
+    .card h1, .card h2 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 0.05em;
+    }
+    .stats-row {
+      display: flex;
+      justify-content: space-around;
+      padding: 10px;
+      background: #07090e;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 12px;
+    }
+    .stats-row strong { font-size: 15px; }
+    .preview-box {
+      position: relative;
+      height: 76px;
+      border-radius: 12px;
+      background: #06080d;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #preview-canvas { width: 100%; height: 100%; display: block; }
+    .section-label { font-size: 11px; opacity: 0.72; text-align: left; letter-spacing: 0.04em; }
+    .skin-row { display: flex; gap: 6px; }
+    .skin-chip {
+      flex: 1;
+      padding: 8px 6px;
+      font-size: 12px;
+      background: #121722;
+    }
+    .skin-chip.active {
+      border-color: #7dd3fc;
+      background: #19293d;
+      color: #fff;
+    }
+    .theme-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .theme-chip {
+      padding: 7px 4px;
+      font-size: 11px;
+      background: #10141d;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .theme-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+    .theme-chip.active {
+      border-color: #f8fafc;
+      background: #1d2432;
+    }
+    .badges {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+    .badge {
+      padding: 7px 6px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .btn-row { display: flex; gap: 8px; }
+    .btn-row button { flex: 1; }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <div id="hud">
+      <div class="hud-group">
+        <span>SKOR <strong id="score">0</strong></span>
+        <span>ALTIN <strong id="coins">0</strong></span>
+      </div>
+      <div id="wave">DALGA 1</div>
+      <div class="hud-group">
+        <span>TOP <strong id="ball-count-hud">3</strong></span>
+      </div>
+    </div>
+
+    <canvas id="game"></canvas>
+
+    <div id="bottom-bar">
+      <button id="collect-btn" type="button" disabled>TOPLA</button>
+      <button id="settings-btn" type="button" aria-label="Ayarlar">⚙</button>
+    </div>
+
+    <div id="menu">
+      <button id="sound-toggle" type="button">Ses: Açık</button>
+      <button id="vib-toggle" type="button">Titreşim: Açık</button>
+      <button id="restart-btn" type="button">Yeniden Başlat</button>
+      <button id="to-home-btn" type="button">Ana Menü</button>
+    </div>
+
+    <div id="start-overlay" class="overlay">
+      <div class="card">
+        <div class="eyebrow">Siberpunk Blok Kırıcı</div>
+        <h1>PRİZMA BREAKER</h1>
+        <div class="stats-row">
+          <div>REKOR<br><strong id="best-home">0</strong></div>
+          <div>ALTIN<br><strong id="coins-home">0</strong></div>
+          <div>MOD<br><strong id="skin-home">KÜRE</strong></div>
+        </div>
+        <div class="preview-box">
+          <canvas id="preview-canvas"></canvas>
+        </div>
+        <div class="section-label">Top Tipi</div>
+        <div class="skin-row" id="home-skins">
+          <button type="button" class="skin-chip active" data-skin="0">Küre</button>
+          <button type="button" class="skin-chip" data-skin="1">Nano</button>
+          <button type="button" class="skin-chip" data-skin="2">Küp</button>
+        </div>
+        <div class="section-label">Tahta Teması</div>
+        <div class="theme-row" id="home-themes">
+          <button type="button" class="theme-chip active" data-theme="0"><span class="theme-dot" style="background:#60a5fa"></span>Uzay</button>
+          <button type="button" class="theme-chip" data-theme="1"><span class="theme-dot" style="background:#22d3ee"></span>Neon</button>
+          <button type="button" class="theme-chip" data-theme="2"><span class="theme-dot" style="background:#a78bfa"></span>Mor</button>
+          <button type="button" class="theme-chip" data-theme="3"><span class="theme-dot" style="background:#34d399"></span>Zümrüt</button>
+          <button type="button" class="theme-chip" data-theme="4"><span class="theme-dot" style="background:#fb7185"></span>Köz</button>
+        </div>
+        <div class="badges">
+          <div class="badge">0.5 Üst Boşluk</div>
+          <div class="badge">Nano Aralık</div>
+          <div class="badge">9 Satır Sınır</div>
+        </div>
+        <button id="play-btn" class="primary-btn" type="button">OYNA</button>
+      </div>
+    </div>
+
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="card">
+        <h2>Kaybettin</h2>
+        <div class="stats-row">
+          <div>SKOR<br><strong id="final-score">0</strong></div>
+          <div>DALGA<br><strong id="final-wave">1</strong></div>
+          <div>REKOR<br><strong id="final-best">0</strong></div>
+        </div>
+        <div class="btn-row">
+          <button id="go-menu-btn" type="button">Menüye Dön</button>
+          <button id="retry-btn" class="primary-btn" style="padding:10px 12px;font-size:14px;" type="button">Yeniden Dene</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const previewCanvas = document.getElementById('preview-canvas');
+    const pctx = previewCanvas.getContext('2d');
+
+    const scoreEl = document.getElementById('score');
+    const coinsEl = document.getElementById('coins');
+    const waveEl = document.getElementById('wave');
+    const ballCountHud = document.getElementById('ball-count-hud');
+    const collectBtn = document.getElementById('collect-btn');
+    const menu = document.getElementById('menu');
+    const settingsBtn = document.getElementById('settings-btn');
+    const soundBtn = document.getElementById('sound-toggle');
+    const vibBtn = document.getElementById('vib-toggle');
+    const restartBtn = document.getElementById('restart-btn');
+    const toHomeBtn = document.getElementById('to-home-btn');
+
+    const startOverlay = document.getElementById('start-overlay');
+    const gameoverOverlay = document.getElementById('gameover-overlay');
+    const playBtn = document.getElementById('play-btn');
+    const goMenuBtn = document.getElementById('go-menu-btn');
+    const retryBtn = document.getElementById('retry-btn');
+    const bestHomeEl = document.getElementById('best-home');
+    const coinsHomeEl = document.getElementById('coins-home');
+    const skinHomeEl = document.getElementById('skin-home');
+    const finalScoreEl = document.getElementById('final-score');
+    const finalWaveEl = document.getElementById('final-wave');
+    const finalBestEl = document.getElementById('final-best');
+
+    const COLS = 7;
+    const MAX_ROWS = 9;
+    const SKINS = ['standard', 'nano', 'cube'];
+    const SKIN_LABELS = ['KÜRE', 'NANO', 'KÜP'];
+    const THEMES = [
+      { bg: '#020408', block: '#142033', stroke: '#60a5fa', laser: '#7dd3fc', ball: '#ffffff' },
+      { bg: '#01070a', block: '#0c2830', stroke: '#22d3ee', laser: '#67e8f9', ball: '#ecfeff' },
+      { bg: '#05020a', block: '#211436', stroke: '#a78bfa', laser: '#c4b5fd', ball: '#f5f3ff' },
+      { bg: '#010806', block: '#0d2922', stroke: '#34d399', laser: '#6ee7b7', ball: '#ecfdf5' },
+      { bg: '#090306', block: '#2e131d', stroke: '#fb7185', laser: '#fda4af', ball: '#fff1f2' }
+    ];
+
+    let savedBest = Number(localStorage.getItem('prizma_best') || 0);
+    let savedCoins = Number(localStorage.getItem('prizma_coins') || 0);
+
+    let w = 0, h = 0, cell = 48, gap = 4, topPad = 24, launchY = 0;
+    let state = {
+      screen: 'menu',
+      score: 0,
+      coins: savedCoins,
+      best: savedBest,
+      wave: 1,
+      ballCount: 3,
+      skinIndex: 0,
+      themeIndex: 0,
+      sound: true,
+      vibration: true,
+      shooting: false,
+      aiming: false,
+      aimX: 0,
+      aimY: 0,
+      launchX: 0,
+      firstLandedX: null,
+      blocks: [],
+      lasers: [],
+      beams: [],
+      balls: [],
+      trails: [],
+      idleTimer: 0,
+      gridFlash: 0,
+      pulse: 0
+    };
+
+    const bgGhostBlocks = Array.from({ length: 12 }, (_, i) => ({
+      x: ((i * 73) % 100) / 100,
+      y: ((i * 41) % 100) / 100,
+      size: 18 + (i % 3) * 12,
+      speed: 0.015 + (i % 4) * 0.006,
+      rot: i * 0.5,
+      laser: i % 5 === 0 ? (i % 2 === 0 ? '-' : '+') : null
+    }));
+
+    function getTheme() {
+      return THEMES[state.themeIndex] || THEMES[0];
+    }
+
+    function getBallRadius() {
+      const skin = SKINS[state.skinIndex];
+      if (skin === 'nano') return Math.max(2.2, cell * 0.042);
+      if (skin === 'cube') return Math.max(4.5, cell * 0.105);
+      return Math.max(5, cell * 0.115);
+    }
+
+    function syncStorage() {
+      if (state.score > state.best) {
+        state.best = state.score;
+        localStorage.setItem('prizma_best', String(state.best));
+      }
+      localStorage.setItem('prizma_coins', String(state.coins));
+      bestHomeEl.textContent = String(state.best);
+      coinsHomeEl.textContent = String(state.coins);
+      coinsEl.textContent = String(state.coins);
+      skinHomeEl.textContent = SKIN_LABELS[state.skinIndex];
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = Math.max(240, canvas.clientWidth || window.innerWidth);
+      h = Math.max(320, canvas.clientHeight || (window.innerHeight - 104));
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cell = Math.min((w - 16) / COLS, (h - 38) / (MAX_ROWS + 0.5));
+      gap = Math.max(4, Math.min(9, cell * 0.11));
+      topPad = cell * 0.5;
+      launchY = Math.min(h - 18, topPad + MAX_ROWS * cell + 16);
+
+      const boardLeft = getBoardLeft();
+      const boardRight = boardLeft + COLS * cell;
+      if (!state.launchX || state.launchX < boardLeft || state.launchX > boardRight) {
+        state.launchX = w / 2;
+      }
+
+      const pw = Math.max(180, previewCanvas.clientWidth || 300);
+      const ph = Math.max(56, previewCanvas.clientHeight || 76);
+      previewCanvas.width = pw * dpr;
+      previewCanvas.height = ph * dpr;
+      pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function getBoardLeft() {
+      return (w - COLS * cell) / 2;
+    }
+
+    function getAimVector() {
+      const dx = state.aimX - state.launchX;
+      const dy = Math.min(-18, state.aimY - launchY);
+      const minHorizontalRatio = 0.14;
+      const maxDx = Math.abs(dy) / minHorizontalRatio;
+      const clampedDx = Math.max(-maxDx, Math.min(maxDx, dx));
+      const len = Math.hypot(clampedDx, dy) || 1;
+      return { vx: clampedDx / len, vy: dy / len };
+    }
+
+    function beep(freq = 440, dur = 0.04) {
+      if (!state.sound) return;
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.frequency.value = freq;
+        g.gain.value = 0.03;
+        osc.connect(g);
+        g.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function vibe(ms = 12) {
+      if (state.vibration && navigator.vibrate) navigator.vibrate(ms);
+    }
+
+    function triggerGameOver() {
+      state.screen = 'gameover';
+      state.shooting = false;
+      state.aiming = false;
+      collectBtn.disabled = true;
+      syncStorage();
+      finalScoreEl.textContent = String(state.score);
+      finalWaveEl.textContent = String(state.wave);
+      finalBestEl.textContent = String(state.best);
+      gameoverOverlay.classList.remove('hidden');
+    }
+
+    function spawnWave() {
+      const siege = state.wave % 10 === 0;
+      const mult = siege ? 2 : 1;
+
+      state.lasers = state.lasers.filter(l => !l.triggered);
+      for (const b of state.blocks) b.row += 1;
+      for (let i = state.lasers.length - 1; i >= 0; i--) {
+        state.lasers[i].row += 1;
+        if (state.lasers[i].row >= MAX_ROWS) state.lasers.splice(i, 1);
+      }
+
+      if (state.blocks.some(b => b.row >= MAX_ROWS)) {
+        triggerGameOver();
+        return;
+      }
+
+      const occupiedCols = new Set();
+      for (let c = 0; c < COLS; c++) {
+        const r = Math.random();
+        if (r < (siege ? 0.72 : 0.48)) {
+          state.blocks.push({ col: c, row: 0, hp: Math.max(1, state.wave * mult) });
+          occupiedCols.add(c);
+        }
+      }
+
+      if (Math.random() < 0.34) {
+        const freeCols = [];
+        for (let c = 0; c < COLS; c++) {
+          if (!occupiedCols.has(c)) freeCols.push(c);
+        }
+        if (freeCols.length > 0) {
+          const col = freeCols[Math.floor(Math.random() * freeCols.length)];
+          state.lasers.push({
+            col,
+            row: 0,
+            mode: Math.random() < 0.5 ? '-' : '+',
+            triggered: false,
+            flash: 0
+          });
+        }
+      }
+
+      waveEl.textContent = `DALGA ${state.wave}`;
+      ballCountHud.textContent = String(state.ballCount);
+    }
+
+    function startNewGame() {
+      menu.classList.remove('open');
+      startOverlay.classList.add('hidden');
+      gameoverOverlay.classList.add('hidden');
+      resize();
+      state.screen = 'play';
+      state.score = 0;
+      state.wave = 1;
+      state.ballCount = 3;
+      state.blocks = [];
+      state.lasers = [];
+      state.beams = [];
+      state.balls = [];
+      state.trails = [];
+      state.shooting = false;
+      state.aiming = false;
+      state.idleTimer = 0;
+      state.firstLandedX = null;
+      state.launchX = w / 2;
+      scoreEl.textContent = '0';
+      collectBtn.disabled = true;
+      spawnWave();
+    }
+
+    function openHomeMenu() {
+      menu.classList.remove('open');
+      gameoverOverlay.classList.add('hidden');
+      state.screen = 'menu';
+      state.shooting = false;
+      state.aiming = false;
+      collectBtn.disabled = true;
+      syncStorage();
+      startOverlay.classList.remove('hidden');
+      resize();
+    }
+
+    function fireVolley() {
+      const dir = getAimVector();
+      const speed = 1080;
+      const skin = SKINS[state.skinIndex];
+      const radius = getBallRadius();
+
+      state.shooting = true;
+      state.idleTimer = 0;
+      state.firstLandedX = null;
+      collectBtn.disabled = false;
+
+      for (let i = 0; i < state.ballCount; i++) {
+        state.balls.push({
+          x: state.launchX,
+          y: launchY,
+          px: state.launchX,
+          py: launchY,
+          vx: dir.vx * speed,
+          vy: dir.vy * speed,
+          radius,
+          skin,
+          delay: i * 0.045,
+          active: i === 0,
+          angle: 0
+        });
+      }
+    }
+
+    function distToSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function triggerLaser(l) {
+      if (l.triggered) return;
+      l.triggered = true;
+      l.flash = 0.35;
+      state.gridFlash = 0.45;
+      state.beams.push({ row: l.row, col: l.col, mode: l.mode, life: 0.28, maxLife: 0.28 });
+      beep(780, 0.07);
+      vibe(14);
+      for (let i = state.blocks.length - 1; i >= 0; i--) {
+        const b = state.blocks[i];
+        const hitRow = b.row === l.row;
+        const hitCol = l.mode === '+' && b.col === l.col;
+        if (hitRow || hitCol) {
+          b.hp -= 1;
+          state.score += 1;
+          if (b.hp <= 0) {
+            state.blocks.splice(i, 1);
+            state.coins += 1;
+          }
+        }
+      }
+    }
+
+    function update(dt) {
+      state.pulse += dt * 4;
+      if (state.gridFlash > 0) state.gridFlash = Math.max(0, state.gridFlash - dt);
+      for (const l of state.lasers) {
+        if (l.flash > 0) l.flash = Math.max(0, l.flash - dt);
+      }
+      for (let i = state.beams.length - 1; i >= 0; i--) {
+        state.beams[i].life -= dt;
+        if (state.beams[i].life <= 0) state.beams.splice(i, 1);
+      }
+      for (let i = state.trails.length - 1; i >= 0; i--) {
+        state.trails[i].life -= dt;
+        if (state.trails[i].life <= 0) state.trails.splice(i, 1);
+      }
+
+      if (state.screen === 'menu') {
+        for (const g of bgGhostBlocks) {
+          g.y += g.speed * dt;
+          g.rot += dt * 0.25;
+          if (g.y > 1.12) g.y = -0.12;
+        }
+        return;
+      }
+
+      if (state.screen !== 'play' || !state.shooting) return;
+
+      const boardLeft = getBoardLeft();
+      const boardRight = boardLeft + COLS * cell;
+      let anyHit = false;
+      const halfGap = gap / 2;
+      const subSteps = 3;
+      const subDt = dt / subSteps;
+
+      for (let i = state.balls.length - 1; i >= 0; i--) {
+        const ball = state.balls[i];
+        if (ball.delay > 0) {
+          ball.delay -= dt;
+          continue;
+        }
+        ball.active = true;
+        ball.angle += dt * 11;
+
+        const speedBoost = state.idleTimer > 2.5 ? 1.06 : 1;
+        let landed = false;
+
+        for (let s = 0; s < subSteps; s++) {
+          ball.px = ball.x;
+          ball.py = ball.y;
+          ball.x += ball.vx * subDt * speedBoost;
+          ball.y += ball.vy * subDt * speedBoost;
+
+          if (ball.x - ball.radius < boardLeft) {
+            ball.x = boardLeft + ball.radius;
+            ball.vx = Math.abs(ball.vx);
+          }
+          if (ball.x + ball.radius > boardRight) {
+            ball.x = boardRight - ball.radius;
+            ball.vx = -Math.abs(ball.vx);
+          }
+          if (ball.y - ball.radius < 0) {
+            ball.y = ball.radius;
+            ball.vy = Math.abs(ball.vy);
+          }
+
+          for (const l of state.lasers) {
+            if (l.triggered) continue;
+            const lx = boardLeft + (l.col + 0.5) * cell;
+            const ly = topPad + (l.row + 0.5) * cell;
+            const hitRadius = Math.max(ball.radius + cell * 0.34, cell * 0.48);
+            if (distToSegment(lx, ly, ball.px, ball.py, ball.x, ball.y) <= hitRadius) {
+              triggerLaser(l);
+            }
+          }
+
+          for (let j = state.blocks.length - 1; j >= 0; j--) {
+            const b = state.blocks[j];
+            const bx = boardLeft + b.col * cell + halfGap;
+            const by = topPad + b.row * cell + halfGap;
+            const bw = cell - gap;
+            const bh = cell - gap;
+            if (
+              ball.x + ball.radius > bx &&
+              ball.x - ball.radius < bx + bw &&
+              ball.y + ball.radius > by &&
+              ball.y - ball.radius < by + bh
+            ) {
+              anyHit = true;
+              const overlapL = ball.x + ball.radius - bx;
+              const overlapR = bx + bw - (ball.x - ball.radius);
+              const overlapT = ball.y + ball.radius - by;
+              const overlapB = by + bh - (ball.y - ball.radius);
+              const minO = Math.min(overlapL, overlapR, overlapT, overlapB);
+              if (minO === overlapL) {
+                ball.x = bx - ball.radius - 0.8;
+                ball.vx = -Math.abs(ball.vx);
+              } else if (minO === overlapR) {
+                ball.x = bx + bw + ball.radius + 0.8;
+                ball.vx = Math.abs(ball.vx);
+              } else if (minO === overlapT) {
+                ball.y = by - ball.radius - 0.8;
+                ball.vy = -Math.abs(ball.vy);
+              } else {
+                ball.y = by + bh + ball.radius + 0.8;
+                ball.vy = Math.abs(ball.vy);
+              }
+
+              if (ball.skin === 'cube') {
+                const ang = Math.atan2(ball.vy, ball.vx) + (Math.random() * 0.85 - 0.425);
+                const spd = Math.hypot(ball.vx, ball.vy);
+                ball.vx = Math.cos(ang) * spd;
+                ball.vy = Math.sin(ang) * spd;
+              }
+              b.hp -= 1;
+              state.score += 1;
+              beep(540, 0.02);
+              if (b.hp <= 0) {
+                state.blocks.splice(j, 1);
+                state.coins += 2;
+              }
+              break;
+            }
+          }
+
+          if (ball.y >= launchY && ball.vy > 0) {
+            if (state.firstLandedX === null) {
+              state.firstLandedX = Math.max(boardLeft + cell * 0.5, Math.min(boardRight - cell * 0.5, ball.x));
+            }
+            landed = true;
+            break;
+          }
+        }
+
+        if (landed) {
+          state.balls.splice(i, 1);
+          continue;
+        }
+
+        if (state.trails.length < 180) {
+          state.trails.push({ x: ball.x, y: ball.y, r: ball.radius * 0.75, life: 0.14, maxLife: 0.14 });
+        }
+      }
+
+      state.idleTimer = anyHit ? 0 : state.idleTimer + dt;
+      scoreEl.textContent = String(state.score);
+      coinsEl.textContent = String(state.coins);
+
+      if (state.balls.length === 0) {
+        if (state.firstLandedX !== null) {
+          state.launchX = state.firstLandedX;
+        }
+        state.shooting = false;
+        collectBtn.disabled = true;
+        syncStorage();
+        state.wave += 1;
+        state.ballCount += state.wave % 3 === 0 ? 1 : 0;
+        spawnWave();
+      }
+    }
+
+    function drawBallShape(targetCtx, x, y, radius, skin, angle, color) {
+      targetCtx.fillStyle = color;
+      targetCtx.shadowColor = color;
+      targetCtx.shadowBlur = skin === 'nano' ? 4 : 8;
+      if (skin === 'cube') {
+        targetCtx.save();
+        targetCtx.translate(x, y);
+        targetCtx.rotate(angle);
+        targetCtx.fillRect(-radius, -radius, radius * 2, radius * 2);
+        targetCtx.restore();
+      } else {
+        targetCtx.beginPath();
+        targetCtx.arc(x, y, radius, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+      targetCtx.shadowBlur = 0;
+    }
+
+    function drawAimGuide(boardLeft, boardRight) {
+      const dir = getAimVector();
+      const theme = getTheme();
+      let x = state.launchX;
+      let y = launchY;
+      let vx = dir.vx;
+      let vy = dir.vy;
+      const r = getBallRadius();
+
+      ctx.strokeStyle = theme.laser;
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+
+      for (let step = 0; step < 360; step++) {
+        x += vx * 4;
+        y += vy * 4;
+        if (x - r <= boardLeft) {
+          x = boardLeft + r;
+          vx = Math.abs(vx);
+          ctx.lineTo(x, y);
+        } else if (x + r >= boardRight) {
+          x = boardRight - r;
+          vx = -Math.abs(vx);
+          ctx.lineTo(x, y);
+        }
+        if (y - r <= 0) {
+          y = r;
+          ctx.lineTo(x, y);
+          break;
+        }
+      }
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+
+    function drawPreview() {
+      const pw = previewCanvas.clientWidth || 300;
+      const ph = previewCanvas.clientHeight || 76;
+      const theme = getTheme();
+      const skin = SKINS[state.skinIndex];
+
+      pctx.fillStyle = theme.bg;
+      pctx.fillRect(0, 0, pw, ph);
+
+      const bw = 42;
+      const bh = 34;
+      const gapPx = 12;
+      const leftX = pw / 2 - gapPx / 2 - bw;
+      const rightX = pw / 2 + gapPx / 2;
+      const by = 8;
+
+      pctx.fillStyle = theme.block;
+      pctx.strokeStyle = theme.stroke;
+      pctx.lineWidth = 1.5;
+      pctx.beginPath();
+      pctx.roundRect(leftX, by, bw, bh, 5);
+      pctx.roundRect(rightX, by, bw, bh, 5);
+      pctx.fill();
+      pctx.stroke();
+
+      const t = performance.now() * 0.0025;
+      const ballY = ph - 14 - ((Math.sin(t) * 0.5 + 0.5) * 28);
+      const r = skin === 'nano' ? 3.5 : skin === 'cube' ? 7.5 : 8.5;
+      drawBallShape(pctx, pw / 2, ballY, r, skin, t * 2.4, theme.ball);
+    }
+
+    function draw() {
+      const theme = getTheme();
+      ctx.fillStyle = theme.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      if (state.screen === 'menu') {
+        for (const g of bgGhostBlocks) {
+          const gx = g.x * w;
+          const gy = g.y * h;
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.rotate(g.rot);
+          ctx.strokeStyle = theme.stroke;
+          ctx.globalAlpha = 0.16;
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(-g.size / 2, -g.size / 2, g.size, g.size);
+          if (g.laser) {
+            ctx.strokeStyle = theme.laser;
+            ctx.beginPath();
+            ctx.moveTo(-6, 0);
+            ctx.lineTo(6, 0);
+            if (g.laser === '+') {
+              ctx.moveTo(0, -6);
+              ctx.lineTo(0, 6);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+        drawPreview();
+        return;
+      }
+
+      const boardLeft = getBoardLeft();
+      const boardWidth = COLS * cell;
+      const boardRight = boardLeft + boardWidth;
+      const limitY = topPad + MAX_ROWS * cell;
+      const halfGap = gap / 2;
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(boardLeft, 0, boardWidth, limitY);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.beginPath();
+      ctx.moveTo(boardLeft, launchY);
+      ctx.lineTo(boardRight, launchY);
+      ctx.stroke();
+
+      if (state.gridFlash > 0) {
+        ctx.strokeStyle = theme.laser;
+        ctx.globalAlpha = state.gridFlash * 0.4;
+        for (let c = 0; c <= COLS; c++) {
+          const x = boardLeft + c * cell;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, limitY);
+          ctx.stroke();
+        }
+        for (let r = 0; r <= MAX_ROWS; r++) {
+          const y = topPad + r * cell;
+          ctx.beginPath();
+          ctx.moveTo(boardLeft, y);
+          ctx.lineTo(boardRight, y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      for (const tr of state.trails) {
+        ctx.fillStyle = theme.ball;
+        ctx.globalAlpha = (tr.life / tr.maxLife) * 0.25;
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const beam of state.beams) {
+        const alpha = Math.max(0, beam.life / beam.maxLife);
+        ctx.strokeStyle = theme.laser;
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.lineWidth = 4 * alpha + 1;
+        const rowY = topPad + (beam.row + 0.5) * cell;
+        ctx.beginPath();
+        ctx.moveTo(boardLeft, rowY);
+        ctx.lineTo(boardRight, rowY);
+        ctx.stroke();
+
+        if (beam.mode === '+') {
+          const colX = boardLeft + (beam.col + 0.5) * cell;
+          ctx.beginPath();
+          ctx.moveTo(colX, topPad);
+          ctx.lineTo(colX, limitY);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      for (const l of state.lasers) {
+        const lx = boardLeft + (l.col + 0.5) * cell;
+        const ly = topPad + (l.row + 0.5) * cell;
+        if (l.flash > 0) {
+          const ratio = l.flash / 0.35;
+          ctx.strokeStyle = theme.laser;
+          ctx.globalAlpha = ratio;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(lx, ly, 14 + (1 - ratio) * 14, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        ctx.globalAlpha = l.triggered ? 0.35 : 1;
+        ctx.strokeStyle = l.flash > 0 ? '#ffffff' : theme.laser;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(lx - 11, ly - 11, 22, 22);
+        ctx.beginPath();
+        ctx.moveTo(lx - 6, ly);
+        ctx.lineTo(lx + 6, ly);
+        if (l.mode === '+') {
+          ctx.moveTo(lx, ly - 6);
+          ctx.lineTo(lx, ly + 6);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      for (const b of state.blocks) {
+        const x = boardLeft + b.col * cell + halfGap;
+        const y = topPad + b.row * cell + halfGap;
+        const s = cell - gap;
+        const danger = b.row === MAX_ROWS - 1;
+        ctx.fillStyle = danger ? '#2a161d' : theme.block;
+        ctx.strokeStyle = danger ? '#fb7185' : theme.stroke;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(x, y, s, s, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 14px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(b.hp), x + s / 2, y + s / 2);
+      }
+
+      if (state.aiming && !state.shooting && state.screen === 'play') {
+        drawAimGuide(boardLeft, boardRight);
+      }
+
+      const readyRadius = getBallRadius();
+      if (!state.shooting) {
+        const ringR = Math.max(9, readyRadius + 5) + Math.sin(state.pulse) * 1.5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(state.launchX, launchY, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      drawBallShape(ctx, state.launchX, launchY, readyRadius, SKINS[state.skinIndex], state.pulse * 0.6, theme.ball);
+
+      for (const ball of state.balls) {
+        if (!ball.active) continue;
+        drawBallShape(ctx, ball.x, ball.y, ball.radius, ball.skin, ball.angle, theme.ball);
+      }
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      if (state.screen !== 'play' || state.shooting) return;
+      const r = canvas.getBoundingClientRect();
+      state.aiming = true;
+      state.aimX = e.clientX - r.left;
+      state.aimY = e.clientY - r.top;
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!state.aiming) return;
+      const r = canvas.getBoundingClientRect();
+      state.aimX = e.clientX - r.left;
+      state.aimY = e.clientY - r.top;
+    });
+    window.addEventListener('pointerup', () => {
+      if (!state.aiming || state.shooting || state.screen !== 'play') return;
+      state.aiming = false;
+      const dist = Math.hypot(state.aimX - state.launchX, state.aimY - launchY);
+      if (dist > 14) fireVolley();
+    });
+
+    collectBtn.addEventListener('click', () => {
+      for (const b of state.balls) {
+        b.delay = 0;
+        b.active = true;
+        b.vx = 0;
+        b.vy = 1650;
+      }
+    });
+
+    document.querySelectorAll('#home-skins .skin-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#home-skins .skin-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.skinIndex = Number(btn.dataset.skin);
+        syncStorage();
+      });
+    });
+
+    document.querySelectorAll('#home-themes .theme-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#home-themes .theme-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.themeIndex = Number(btn.dataset.theme);
+      });
+    });
+
+    playBtn.addEventListener('click', startNewGame);
+    retryBtn.addEventListener('click', startNewGame);
+    goMenuBtn.addEventListener('click', openHomeMenu);
+    toHomeBtn.addEventListener('click', openHomeMenu);
+
+    settingsBtn.addEventListener('click', () => menu.classList.toggle('open'));
+    soundBtn.addEventListener('click', () => {
+      state.sound = !state.sound;
+      soundBtn.textContent = `Ses: ${state.sound ? 'Açık' : 'Kapalı'}`;
+    });
+    vibBtn.addEventListener('click', () => {
+      state.vibration = !state.vibration;
+      vibBtn.textContent = `Titreşim: ${state.vibration ? 'Açık' : 'Kapalı'}`;
+    });
+    restartBtn.addEventListener('click', startNewGame);
+
+    window.addEventListener('resize', resize);
+    resize();
+    syncStorage();
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.025, (now - last) / 1000);
+      last = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
